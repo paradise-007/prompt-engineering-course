@@ -212,6 +212,28 @@ function NebulaBackground() {
   );
 }
 
+// ─── Reusable InputField (must be top-level — never nested inside another component) ──
+function InputField({ label, type, value, onChange, placeholder, icon, rightEl, mb = 16, onEnter }) {
+  return (
+    <div style={{ marginBottom: mb }}>
+      <label style={{ fontSize:10, color:"var(--muted)", fontFamily:"'JetBrains Mono',monospace", letterSpacing:2, display:"block", marginBottom:7, textTransform:"uppercase" }}>{label}</label>
+      <div style={{ position:"relative" }}>
+        <span style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", fontSize:16 }}>{icon}</span>
+        <input
+          className="fancy-input"
+          type={type}
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          onKeyDown={e => { if (e.key === "Enter" && onEnter) onEnter(); }}
+          placeholder={placeholder}
+          style={{ width:"100%", padding:"11px 38px 11px 38px", border:"1px solid rgba(255,255,255,0.1)", borderRadius:10, color:"#eee", fontFamily:"'JetBrains Mono',monospace", fontSize:13, outline:"none" }}
+        />
+        {rightEl && <div style={{ position:"absolute", right:10, top:"50%", transform:"translateY(-50%)" }}>{rightEl}</div>}
+      </div>
+    </div>
+  );
+}
+
 // ─── Login & Signup ──────────────────────────────────────────────────────────
 const AVATARS_POOL = ["🦊","🐻","🦋","🐉","🦁","🐺","🦅","🐸","🐼","🦄","🐯","🦉","🐲","🦚","🐬"];
 
@@ -291,35 +313,19 @@ function AuthScreen({users, onLogin, onSignup}) {
     setTimeout(() => setSparkles(p => p.filter(s => s.id !== id)), 900);
   };
 
-  const InputField = ({ label, type, value, onChange, placeholder, icon, rightEl, mb = 16 }) => (
-    <div style={{ marginBottom: mb }}>
-      <label style={{ fontSize:10, color:"var(--muted)", fontFamily:"'JetBrains Mono',monospace", letterSpacing:2, display:"block", marginBottom:7, textTransform:"uppercase" }}>{label}</label>
-      <div style={{ position:"relative" }}>
-        <span style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", fontSize:16 }}>{icon}</span>
-        <input className="fancy-input" type={type} value={value} onChange={e => onChange(e.target.value)}
-          onKeyDown={e => { if (e.key === "Enter") { tab === "login" ? handleLogin() : handleSignup(); }}}
-          placeholder={placeholder}
-          style={{ width:"100%", padding:`11px 38px 11px 38px`, border:"1px solid rgba(255,255,255,0.1)", borderRadius:10, color:"#eee", fontFamily:"'JetBrains Mono',monospace", fontSize:13, outline:"none" }}
-        />
-        {rightEl && <div style={{ position:"absolute", right:10, top:"50%", transform:"translateY(-50%)" }}>{rightEl}</div>}
-      </div>
-    </div>
-  );
-
-  // Password strength meter
-  const pwStrength = (pw) => {
-    if (!pw) return null;
+  // password strength computed inline (no nested component)
+  const strength = (() => {
+    if (!newPw || tab !== "signup") return null;
     let score = 0;
-    if (pw.length >= 6)  score++;
-    if (pw.length >= 10) score++;
-    if (/[A-Z]/.test(pw)) score++;
-    if (/[0-9]/.test(pw)) score++;
-    if (/[^a-zA-Z0-9]/.test(pw)) score++;
+    if (newPw.length >= 6)  score++;
+    if (newPw.length >= 10) score++;
+    if (/[A-Z]/.test(newPw)) score++;
+    if (/[0-9]/.test(newPw)) score++;
+    if (/[^a-zA-Z0-9]/.test(newPw)) score++;
     const labels = ["Weak","Fair","Good","Strong","Very Strong"];
     const colors = ["#ff4444","#ff8c00","#FFD700","#34D399","#00D9FF"];
     return { score, label: labels[Math.min(score-1,4)], color: colors[Math.min(score-1,4)] };
-  };
-  const strength = tab === "signup" ? pwStrength(newPw) : null;
+  })();
 
   return (
     <div style={{ minHeight:"100vh", background:"var(--bg)", display:"flex", alignItems:"center", justifyContent:"center", padding:24, position:"relative", overflow:"hidden" }}>
@@ -364,8 +370,8 @@ function AuthScreen({users, onLogin, onSignup}) {
           {/* ── LOGIN FORM ── */}
           {tab === "login" && (
             <>
-              <InputField label="Username" type="text"     value={username} onChange={setUsername} placeholder="Your username" icon="👤" />
-              <InputField label="Password" type={showPw ? "text" : "password"} value={password}  onChange={setPassword}  placeholder="••••••••" icon="🔒" mb={20}
+              <InputField label="Username" type="text"     value={username} onChange={setUsername} placeholder="Your username" icon="👤" onEnter={handleLogin} />
+              <InputField label="Password" type={showPw ? "text" : "password"} value={password}  onChange={setPassword}  placeholder="••••••••" icon="🔒" mb={20} onEnter={handleLogin}
                 rightEl={<button onClick={() => setShowPw(s=>!s)} style={{ background:"none", border:"none", cursor:"pointer", fontSize:15 }}>{showPw ? "🙈" : "👁️"}</button>}
               />
             </>
@@ -374,10 +380,10 @@ function AuthScreen({users, onLogin, onSignup}) {
           {/* ── SIGNUP FORM ── */}
           {tab === "signup" && (
             <>
-              <InputField label="Full Name" type="text" value={fullName} onChange={setFullName} placeholder="e.g. Jane Smith" icon="✏️" />
-              <InputField label="Username"  type="text" value={newUser}  onChange={setNewUser}  placeholder="e.g. jane_smith (letters, numbers, _)" icon="👤" />
+              <InputField label="Full Name" type="text" value={fullName} onChange={setFullName} placeholder="e.g. Jane Smith" icon="✏️" onEnter={handleSignup} />
+              <InputField label="Username"  type="text" value={newUser}  onChange={setNewUser}  placeholder="e.g. jane_smith (letters, numbers, _)" icon="👤" onEnter={handleSignup} />
               <div style={{ marginBottom: 8 }}>
-                <InputField label="Password" type={showNewPw ? "text" : "password"} value={newPw} onChange={setNewPw} placeholder="Min 6 characters" icon="🔒" mb={0}
+                <InputField label="Password" type={showNewPw ? "text" : "password"} value={newPw} onChange={setNewPw} placeholder="Min 6 characters" icon="🔒" mb={0} onEnter={handleSignup}
                   rightEl={<button onClick={() => setShowNewPw(s=>!s)} style={{ background:"none", border:"none", cursor:"pointer", fontSize:15 }}>{showNewPw ? "🙈" : "👁️"}</button>}
                 />
                 {/* Password strength */}
@@ -390,7 +396,7 @@ function AuthScreen({users, onLogin, onSignup}) {
                   </div>
                 )}
               </div>
-              <InputField label="Confirm Password" type="password" value={confirmPw} onChange={setConfirmPw} placeholder="Re-enter password" icon="🔐" mb={20} />
+              <InputField label="Confirm Password" type="password" value={confirmPw} onChange={setConfirmPw} placeholder="Re-enter password" icon="🔐" mb={20} onEnter={handleSignup} />
             </>
           )}
 
