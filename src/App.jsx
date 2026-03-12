@@ -212,91 +212,255 @@ function NebulaBackground() {
   );
 }
 
-// ─── Login ────────────────────────────────────────────────────────────────────
-function LoginScreen({users,onLogin}) {
-  const [username,setUsername]=useState("");
-  const [password,setPassword]=useState("");
-  const [error,setError]=useState("");
-  const [showPw,setShowPw]=useState(false);
-  const [shaking,setShaking]=useState(false);
-  const [loading,setLoading]=useState(false);
-  const [sparkles,setSparkles]=useState([]);
+// ─── Login & Signup ──────────────────────────────────────────────────────────
+const AVATARS_POOL = ["🦊","🐻","🦋","🐉","🦁","🐺","🦅","🐸","🐼","🦄","🐯","🦉","🐲","🦚","🐬"];
 
-  const handleLogin=async()=>{
+function AuthScreen({users, onLogin, onSignup}) {
+  const [tab, setTab]             = useState("login");   // "login" | "signup"
+  // login fields
+  const [username,  setUsername]  = useState("");
+  const [password,  setPassword]  = useState("");
+  // signup fields
+  const [fullName,  setFullName]  = useState("");
+  const [newUser,   setNewUser]   = useState("");
+  const [newPw,     setNewPw]     = useState("");
+  const [confirmPw, setConfirmPw] = useState("");
+  // ui state
+  const [showPw,    setShowPw]    = useState(false);
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [error,     setError]     = useState("");
+  const [success,   setSuccess]   = useState("");
+  const [shaking,   setShaking]   = useState(false);
+  const [loading,   setLoading]   = useState(false);
+  const [sparkles,  setSparkles]  = useState([]);
+
+  const shake = () => { setShaking(true); setTimeout(() => setShaking(false), 600); };
+
+  const switchTab = (t) => {
+    setTab(t); setError(""); setSuccess("");
+    setUsername(""); setPassword("");
+    setFullName(""); setNewUser(""); setNewPw(""); setConfirmPw("");
+  };
+
+  // ── Login ──
+  const handleLogin = async () => {
+    if (!username.trim() || !password) { setError("Please fill in all fields."); shake(); return; }
     setLoading(true);
-    await new Promise(r=>setTimeout(r,400));
-    const match=users.find(u=>u.username===username.trim()&&u.password===password);
-    if(match){setError("");onLogin(match);}
-    else{setError("Invalid username or password. Try again.");setShaking(true);setTimeout(()=>setShaking(false),600);}
+    await new Promise(r => setTimeout(r, 420));
+    const match = users.find(u => u.username === username.trim() && u.password === password);
+    if (match) { setError(""); onLogin(match); }
+    else { setError("Incorrect username or password."); shake(); }
     setLoading(false);
   };
 
-  const spawnSparkle=e=>{
-    const id=Date.now()+Math.random();
-    const emoji=["✨","💫","⚡","🔥","🚀"][Math.floor(Math.random()*5)];
-    setSparkles(p=>[...p,{id,emoji,x:e.nativeEvent.offsetX,y:e.nativeEvent.offsetY}]);
-    setTimeout(()=>setSparkles(p=>p.filter(s=>s.id!==id)),900);
+  // ── Sign Up ──
+  const handleSignup = async () => {
+    setError(""); setSuccess("");
+    if (!fullName.trim() || !newUser.trim() || !newPw || !confirmPw) {
+      setError("All fields are required."); shake(); return;
+    }
+    if (newUser.trim().length < 3) {
+      setError("Username must be at least 3 characters."); shake(); return;
+    }
+    if (!/^[a-zA-Z0-9_]+$/.test(newUser.trim())) {
+      setError("Username may only contain letters, numbers and underscores."); shake(); return;
+    }
+    if (users.find(u => u.username === newUser.trim())) {
+      setError(`Username "${newUser.trim()}" is already taken.`); shake(); return;
+    }
+    if (newPw.length < 6) {
+      setError("Password must be at least 6 characters."); shake(); return;
+    }
+    if (newPw !== confirmPw) {
+      setError("Passwords do not match."); shake(); return;
+    }
+    setLoading(true);
+    await new Promise(r => setTimeout(r, 500));
+    const avatar = AVATARS_POOL[users.length % AVATARS_POOL.length];
+    const created = { name: fullName.trim(), username: newUser.trim(), password: newPw, role: "user", avatar, xp: 0 };
+    onSignup(created);
+    setSuccess("Account created! You can now sign in.");
+    setLoading(false);
+    setTimeout(() => switchTab("login"), 1400);
   };
 
-  return(
-    <div style={{minHeight:"100vh",background:"var(--bg)",display:"flex",alignItems:"center",justifyContent:"center",padding:24,position:"relative",overflow:"hidden"}}>
+  const spawnSparkle = e => {
+    const id = Date.now() + Math.random();
+    const emoji = ["✨","💫","⚡","🔥","🚀"][Math.floor(Math.random() * 5)];
+    setSparkles(p => [...p, { id, emoji, x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY }]);
+    setTimeout(() => setSparkles(p => p.filter(s => s.id !== id)), 900);
+  };
+
+  const InputField = ({ label, type, value, onChange, placeholder, icon, rightEl, mb = 16 }) => (
+    <div style={{ marginBottom: mb }}>
+      <label style={{ fontSize:10, color:"var(--muted)", fontFamily:"'JetBrains Mono',monospace", letterSpacing:2, display:"block", marginBottom:7, textTransform:"uppercase" }}>{label}</label>
+      <div style={{ position:"relative" }}>
+        <span style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", fontSize:16 }}>{icon}</span>
+        <input className="fancy-input" type={type} value={value} onChange={e => onChange(e.target.value)}
+          onKeyDown={e => { if (e.key === "Enter") { tab === "login" ? handleLogin() : handleSignup(); }}}
+          placeholder={placeholder}
+          style={{ width:"100%", padding:`11px 38px 11px 38px`, border:"1px solid rgba(255,255,255,0.1)", borderRadius:10, color:"#eee", fontFamily:"'JetBrains Mono',monospace", fontSize:13, outline:"none" }}
+        />
+        {rightEl && <div style={{ position:"absolute", right:10, top:"50%", transform:"translateY(-50%)" }}>{rightEl}</div>}
+      </div>
+    </div>
+  );
+
+  // Password strength meter
+  const pwStrength = (pw) => {
+    if (!pw) return null;
+    let score = 0;
+    if (pw.length >= 6)  score++;
+    if (pw.length >= 10) score++;
+    if (/[A-Z]/.test(pw)) score++;
+    if (/[0-9]/.test(pw)) score++;
+    if (/[^a-zA-Z0-9]/.test(pw)) score++;
+    const labels = ["Weak","Fair","Good","Strong","Very Strong"];
+    const colors = ["#ff4444","#ff8c00","#FFD700","#34D399","#00D9FF"];
+    return { score, label: labels[Math.min(score-1,4)], color: colors[Math.min(score-1,4)] };
+  };
+  const strength = tab === "signup" ? pwStrength(newPw) : null;
+
+  return (
+    <div style={{ minHeight:"100vh", background:"var(--bg)", display:"flex", alignItems:"center", justifyContent:"center", padding:24, position:"relative", overflow:"hidden" }}>
       <style>{GLOBAL_CSS}</style>
       <NebulaBackground/>
       <FloatingParticles/>
-      <div style={{width:"100%",maxWidth:400,position:"relative",zIndex:1,animation:"scaleIn 0.5s ease"}}>
-        <div style={{textAlign:"center",marginBottom:32}}>
-          <div style={{fontSize:64,marginBottom:10,display:"inline-block",animation:"float 3s ease-in-out infinite",filter:"drop-shadow(0 0 24px rgba(255,107,53,0.65))"}}>🧠</div>
-          <h1 style={{fontFamily:"'Syne',sans-serif",fontSize:28,fontWeight:800,marginBottom:6}}>
-            <span className="grad-text">Prompt Engineering</span>
+
+      <div style={{ width:"100%", maxWidth:420, position:"relative", zIndex:1, animation:"scaleIn 0.5s ease" }}>
+
+        {/* Header */}
+        <div style={{ textAlign:"center", marginBottom:28 }}>
+          <div style={{ fontSize:60, marginBottom:8, display:"inline-block", animation:"float 3s ease-in-out infinite", filter:"drop-shadow(0 0 24px rgba(255,107,53,0.65))" }}>🧠</div>
+          <h1 style={{ fontFamily:"'Syne',sans-serif", fontSize:26, fontWeight:800, marginBottom:5 }}>
+            <span className="grad-text">PromptCraft</span>
           </h1>
-          <p style={{color:"var(--muted)",fontSize:13,fontFamily:"'JetBrains Mono',monospace"}}>Sign in to begin your journey</p>
+          <p style={{ color:"var(--muted)", fontSize:12, fontFamily:"'JetBrains Mono',monospace" }}>
+            {tab === "login" ? "Sign in to continue your journey" : "Create your free account"}
+          </p>
         </div>
 
-        <div className="glass" style={{borderRadius:20,padding:28,animation:shaking?"shake 0.5s ease":"none",boxShadow:"0 24px 80px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.05)"}}>
-          {[["Username","text",username,setUsername,"e.g. alice","👤"],["Password",showPw?"text":"password",password,setPassword,"••••••••","🔒"]].map(([lbl,type,val,set,ph,icon],idx)=>(
-            <div key={lbl} style={{marginBottom:idx===0?16:20}}>
-              <label style={{fontSize:10,color:"var(--muted)",fontFamily:"'JetBrains Mono',monospace",letterSpacing:2,display:"block",marginBottom:7,textTransform:"uppercase"}}>{lbl}</label>
-              <div style={{position:"relative"}}>
-                <span style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",fontSize:16}}>{icon}</span>
-                <input className="fancy-input" type={type} value={val}
-                  onChange={e=>set(e.target.value)} onKeyDown={e=>e.key==="Enter"&&handleLogin()}
-                  placeholder={ph}
-                  style={{width:"100%",padding:`11px 14px 11px ${idx===1?"40px":"38px"}`,border:"1px solid rgba(255,255,255,0.1)",borderRadius:10,color:"#eee",fontFamily:"'JetBrains Mono',monospace",fontSize:13,outline:"none"}}
-                />
-                {idx===1&&<button onClick={()=>setShowPw(s=>!s)} style={{position:"absolute",right:10,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",fontSize:15}}>{showPw?"🙈":"👁️"}</button>}
-              </div>
-            </div>
+        {/* Tab switcher */}
+        <div style={{ display:"flex", background:"rgba(255,255,255,0.04)", border:"1px solid var(--border)", borderRadius:12, padding:4, marginBottom:20 }}>
+          {[["login","🔑 Sign In"],["signup","✨ Sign Up"]].map(([t, label]) => (
+            <button key={t} onClick={() => switchTab(t)} style={{
+              flex:1, padding:"9px", border:"none", borderRadius:9, cursor:"pointer",
+              fontFamily:"'Syne',sans-serif", fontWeight:700, fontSize:13, letterSpacing:0.3,
+              transition:"all 0.25s ease",
+              background: tab === t ? "linear-gradient(135deg,#FF6B35,#B06EFF)" : "transparent",
+              color: tab === t ? "#fff" : "var(--muted)",
+              boxShadow: tab === t ? "0 4px 16px rgba(255,107,53,0.35)" : "none",
+            }}>{label}</button>
           ))}
+        </div>
 
-          {error&&<div style={{background:"rgba(255,68,68,0.1)",border:"1px solid rgba(255,68,68,0.3)",borderRadius:10,padding:"10px 14px",marginBottom:16,fontSize:12,color:"#ff8888",fontFamily:"'JetBrains Mono',monospace",display:"flex",alignItems:"center",gap:8,animation:"fadeIn 0.3s ease"}}><span>⚠️</span>{error}</div>}
+        {/* Card */}
+        <div className="glass" style={{
+          borderRadius:20, padding:28,
+          animation: shaking ? "shake 0.5s ease" : "none",
+          boxShadow:"0 24px 80px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)",
+        }}>
 
-          <div style={{position:"relative",overflow:"visible"}} onClick={spawnSparkle}>
-            {sparkles.map(s=><div key={s.id} style={{position:"absolute",left:s.x,top:s.y,fontSize:18,pointerEvents:"none",animation:"floatUp 0.9s ease forwards",zIndex:10}}>{s.emoji}</div>)}
-            <button className="glow-btn" onClick={handleLogin} disabled={loading} style={{width:"100%",padding:"13px",cursor:loading?"wait":"pointer",background:"linear-gradient(135deg,#FF6B35,#FF3D7F)",color:"#fff",border:"none",borderRadius:10,fontWeight:700,fontSize:14,fontFamily:"'Syne',sans-serif",letterSpacing:1,boxShadow:"0 4px 20px rgba(255,107,53,0.4)",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
-              {loading?<><span style={{animation:"spin 0.8s linear infinite",display:"inline-block"}}>⚙️</span>Signing in...</>:"Sign In →"}
+          {/* ── LOGIN FORM ── */}
+          {tab === "login" && (
+            <>
+              <InputField label="Username" type="text"     value={username} onChange={setUsername} placeholder="Your username" icon="👤" />
+              <InputField label="Password" type={showPw ? "text" : "password"} value={password}  onChange={setPassword}  placeholder="••••••••" icon="🔒" mb={20}
+                rightEl={<button onClick={() => setShowPw(s=>!s)} style={{ background:"none", border:"none", cursor:"pointer", fontSize:15 }}>{showPw ? "🙈" : "👁️"}</button>}
+              />
+            </>
+          )}
+
+          {/* ── SIGNUP FORM ── */}
+          {tab === "signup" && (
+            <>
+              <InputField label="Full Name" type="text" value={fullName} onChange={setFullName} placeholder="e.g. Jane Smith" icon="✏️" />
+              <InputField label="Username"  type="text" value={newUser}  onChange={setNewUser}  placeholder="e.g. jane_smith (letters, numbers, _)" icon="👤" />
+              <div style={{ marginBottom: 8 }}>
+                <InputField label="Password" type={showNewPw ? "text" : "password"} value={newPw} onChange={setNewPw} placeholder="Min 6 characters" icon="🔒" mb={0}
+                  rightEl={<button onClick={() => setShowNewPw(s=>!s)} style={{ background:"none", border:"none", cursor:"pointer", fontSize:15 }}>{showNewPw ? "🙈" : "👁️"}</button>}
+                />
+                {/* Password strength */}
+                {strength && (
+                  <div style={{ marginTop:7, display:"flex", alignItems:"center", gap:8 }}>
+                    <div style={{ flex:1, height:3, background:"rgba(255,255,255,0.08)", borderRadius:2, overflow:"hidden" }}>
+                      <div style={{ height:"100%", borderRadius:2, width:`${(strength.score/5)*100}%`, background:strength.color, transition:"all 0.4s ease" }}/>
+                    </div>
+                    <span style={{ fontSize:10, color:strength.color, fontFamily:"'JetBrains Mono',monospace", minWidth:70 }}>{strength.label}</span>
+                  </div>
+                )}
+              </div>
+              <InputField label="Confirm Password" type="password" value={confirmPw} onChange={setConfirmPw} placeholder="Re-enter password" icon="🔐" mb={20} />
+            </>
+          )}
+
+          {/* Error / Success messages */}
+          {error && (
+            <div style={{ background:"rgba(255,68,68,0.1)", border:"1px solid rgba(255,68,68,0.3)", borderRadius:10, padding:"10px 14px", marginBottom:14, fontSize:12, color:"#ff8888", fontFamily:"'JetBrains Mono',monospace", display:"flex", alignItems:"center", gap:8, animation:"fadeIn 0.3s ease" }}>
+              <span>⚠️</span>{error}
+            </div>
+          )}
+          {success && (
+            <div style={{ background:"rgba(52,211,153,0.1)", border:"1px solid rgba(52,211,153,0.3)", borderRadius:10, padding:"10px 14px", marginBottom:14, fontSize:12, color:"#34D399", fontFamily:"'JetBrains Mono',monospace", display:"flex", alignItems:"center", gap:8, animation:"fadeIn 0.3s ease" }}>
+              <span>✅</span>{success}
+            </div>
+          )}
+
+          {/* Submit button */}
+          <div style={{ position:"relative", overflow:"visible" }} onClick={spawnSparkle}>
+            {sparkles.map(s => (
+              <div key={s.id} style={{ position:"absolute", left:s.x, top:s.y, fontSize:18, pointerEvents:"none", animation:"floatUp 0.9s ease forwards", zIndex:10 }}>{s.emoji}</div>
+            ))}
+            <button className="glow-btn"
+              onClick={tab === "login" ? handleLogin : handleSignup}
+              disabled={loading}
+              style={{ width:"100%", padding:"13px", cursor:loading ? "wait" : "pointer", background:"linear-gradient(135deg,#FF6B35,#B06EFF)", color:"#fff", border:"none", borderRadius:10, fontWeight:700, fontSize:14, fontFamily:"'Syne',sans-serif", letterSpacing:1, boxShadow:"0 4px 20px rgba(255,107,53,0.4)", display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
+              {loading
+                ? <><span style={{ animation:"spin 0.8s linear infinite", display:"inline-block" }}>⚙️</span>{tab === "login" ? "Signing in..." : "Creating account..."}</>
+                : tab === "login" ? "Sign In →" : "Create Account →"
+              }
             </button>
           </div>
+
+          {/* Switch hint */}
+          <p style={{ textAlign:"center", marginTop:16, fontSize:12, color:"var(--muted)", fontFamily:"'JetBrains Mono',monospace" }}>
+            {tab === "login"
+              ? <>New here?{" "}<span onClick={() => switchTab("signup")} style={{ color:"var(--coral)", cursor:"pointer", textDecoration:"underline" }}>Create an account</span></>
+              : <>Already have an account?{" "}<span onClick={() => switchTab("login")} style={{ color:"var(--coral)", cursor:"pointer", textDecoration:"underline" }}>Sign in</span></>
+            }
+          </p>
         </div>
 
-        <div style={{marginTop:14,background:"rgba(52,211,153,0.06)",border:"1px solid rgba(52,211,153,0.18)",borderRadius:14,padding:"14px 16px",backdropFilter:"blur(10px)"}}>
-          <div style={{fontSize:10,color:"#34D399",fontFamily:"'JetBrains Mono',monospace",letterSpacing:2,marginBottom:10,textTransform:"uppercase",display:"flex",alignItems:"center",gap:6}}><span>🔑</span>Default Credentials — click to fill</div>
-          {DEFAULT_USERS.map(u=>(
-            <div key={u.username} onClick={()=>{setUsername(u.username);setPassword(u.password);}}
-              style={{display:"flex",alignItems:"center",gap:10,cursor:"pointer",padding:"7px 8px",borderRadius:8,transition:"background 0.2s",marginBottom:4}}
-              onMouseEnter={e=>e.currentTarget.style.background="rgba(255,255,255,0.06)"}
-              onMouseLeave={e=>e.currentTarget.style.background="transparent"}
-            >
-              <span style={{fontSize:20}}>{u.avatar}</span>
-              <span style={{color:"#ccc",fontFamily:"'JetBrains Mono',monospace",fontSize:12,flex:1}}>{u.username}</span>
-              <span style={{color:"#555",fontFamily:"'JetBrains Mono',monospace",fontSize:11}}>{u.password}</span>
-              <span style={{fontSize:9,fontFamily:"'JetBrains Mono',monospace",padding:"2px 7px",borderRadius:20,background:u.role==="admin"?"rgba(255,107,53,0.2)":"rgba(255,255,255,0.06)",color:u.role==="admin"?"#FF6B35":"#666",border:`1px solid ${u.role==="admin"?"rgba(255,107,53,0.3)":"rgba(255,255,255,0.08)"}`}}>{u.role}</span>
-            </div>
-          ))}
+        {/* Demo accounts — usernames only, no passwords */}
+        <div style={{ marginTop:14, background:"rgba(176,110,255,0.06)", border:"1px solid rgba(176,110,255,0.18)", borderRadius:14, padding:"14px 16px", backdropFilter:"blur(10px)" }}>
+          <div style={{ fontSize:10, color:"#B06EFF", fontFamily:"'JetBrains Mono',monospace", letterSpacing:2, marginBottom:10, textTransform:"uppercase", display:"flex", alignItems:"center", gap:6 }}>
+            <span>👥</span> Demo Accounts
+          </div>
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:6 }}>
+            {DEFAULT_USERS.map(u => (
+              <div key={u.username}
+                onClick={() => { switchTab("login"); setUsername(u.username); }}
+                style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", padding:"7px 10px", borderRadius:8, transition:"background 0.2s", background:"rgba(255,255,255,0.02)", border:"1px solid rgba(255,255,255,0.05)" }}
+                onMouseEnter={e => e.currentTarget.style.background="rgba(176,110,255,0.1)"}
+                onMouseLeave={e => e.currentTarget.style.background="rgba(255,255,255,0.02)"}
+              >
+                <span style={{ fontSize:20 }}>{u.avatar}</span>
+                <div>
+                  <div style={{ color:"#ccc", fontFamily:"'JetBrains Mono',monospace", fontSize:12 }}>{u.username}</div>
+                  <div style={{ fontSize:9, color: u.role === "admin" ? "#FF6B35" : "#555", fontFamily:"'JetBrains Mono',monospace", textTransform:"uppercase", letterSpacing:1 }}>{u.role}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p style={{ marginTop:10, fontSize:10, color:"#444", fontFamily:"'JetBrains Mono',monospace", textAlign:"center" }}>
+            Click to fill username · ask admin for password
+          </p>
         </div>
       </div>
     </div>
   );
 }
+
 
 // ─── Admin Panel ──────────────────────────────────────────────────────────────
 function AdminPanel({users,onAddUser,onClose,addToast}) {
@@ -563,6 +727,7 @@ export default function App() {
   const handleLogin=user=>{setCurrentUser(user);addToast({type:"success",icon:user.avatar,title:`Welcome, ${user.name.split(" ")[0]}!`,msg:`${user.xp} XP · Keep learning 🚀`});};
   const handleLogout=()=>{setCurrentUser(null);setView("home");setCompletedModules([]);setCurrentModule(0);};
   const handleAddUser=u=>setUsers(p=>[...p,u]);
+  const handleSignup=u=>{setUsers(p=>[...p,u]);};
   const goToModule=idx=>{setCurrentModule(idx);setView("lesson");window.scrollTo(0,0);};
   const completeAndNext=()=>{
     if(!completedModules.includes(currentModule)){
@@ -576,7 +741,7 @@ export default function App() {
     else setView("complete");
   };
 
-  if(!currentUser)return<LoginScreen users={users} onLogin={handleLogin}/>;
+  if(!currentUser)return<AuthScreen users={users} onLogin={handleLogin} onSignup={handleSignup}/>;
 
   // ── Complete ──
   if(view==="complete") return(
